@@ -21,7 +21,7 @@ RunnerBot doesn't read message content, track you across servers, use analytics,
 - Your HUD is a file in your Google Drive. Edit or delete anything in it; delete the file to remove everything.
 - Remove the share with the bot's service account and it can no longer read or change the file.
 - Remove RunnerBot from your Discord server to stop it receiving anything from that server.
-- To ask about or delete operational logs, open an issue at [GitHub](https://github.com/yorkshirelandscape/society-special-gm-hud/issues).
+- To ask about or delete operational logs, open an issue at [GitHub](https://github.com/yorkshirelandscape/runnerbot/issues).
 
 ## Third parties
 
@@ -29,6 +29,6 @@ Data passes through Discord (see Discord's Privacy Policy) and Google (Google's 
 
 ## Changes
 
-This policy may change; the current version is always at this address. Questions: open an issue at [GitHub](https://github.com/yorkshirelandscape/society-special-gm-hud/issues).
+This policy may change; the current version is always at this address. Questions: open an issue at [GitHub](https://github.com/yorkshirelandscape/runnerbot/issues).
 
 Last updated: December 10, 2026

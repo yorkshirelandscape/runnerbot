@@ -23,6 +23,6 @@ Your use of Discord and Google is also governed by their own terms. RunnerBot is
 
 ## Changes and contact
 
-These terms may change; the current version is always at this address, and continuing to use the bot means accepting it. Questions: open an issue at [GitHub](https://github.com/yorkshirelandscape/society-special-gm-hud/issues).
+These terms may change; the current version is always at this address, and continuing to use the bot means accepting it. Questions: open an issue at [GitHub](https://github.com/yorkshirelandscape/runnerbot/issues).
 
 Last updated: December 10, 2026
