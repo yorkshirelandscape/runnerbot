@@ -1,0 +1,18 @@
+{
+  "name": "runnerbot",
+  "version": "0.1.0",
+  "description": "Discord bot that records society-special successes in a GM HUD sheet",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.0",
+    "googleapis": "^144.0.0"
+  }
+}
