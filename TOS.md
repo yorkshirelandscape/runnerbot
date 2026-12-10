@@ -19,7 +19,7 @@ RunnerBot is a free, volunteer-run tool provided "as is", without warranty of an
 
 ## Discord and Google
 
-Your use of Discord and Google is also governed by their own terms. RunnerBot isn't affiliated with or endorsed by Discord, Google, or Paizo.
+Your use of Discord and Google is also governed by their own terms: [Discord's Terms of Service](https://discord.com/terms) and [Google's Terms of Service](https://policies.google.com/terms). RunnerBot isn't affiliated with or endorsed by Discord, Google, or Paizo.
 
 ## Changes and contact
 

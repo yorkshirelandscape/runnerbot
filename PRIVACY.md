@@ -25,7 +25,7 @@ RunnerBot doesn't read message content, track you across servers, use analytics,
 
 ## Third parties
 
-Data passes through Discord (see Discord's Privacy Policy) and Google (Google's Privacy Policy), which run the services the bot is built on.
+Data passes through Discord (see [Discord's Privacy Policy](https://discord.com/privacy)) and Google (see [Google's Privacy Policy](https://policies.google.com/privacy)), which run the services the bot is built on.
 
 ## Changes
 
