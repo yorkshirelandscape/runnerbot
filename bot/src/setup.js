@@ -4,6 +4,7 @@ import { isOrganizer } from './access.js';
 import { parseSheetId } from './hud.js';
 import { linkChannel } from './channel.js';
 import { resolveZone, zoneChoices, zoneLabel } from './zones.js';
+import { VERSION } from './version.js';
 
 export { zoneChoices };
 
@@ -133,8 +134,9 @@ export function gmStep(sheet, title, setup, page = 0) {
 
 export function staffStep(sheet, title, setup) {
   return {
-    content:    `${summary(title, setup)}\n\nPick Staff (they can start and stop panels and press any GM’s buttons) and the channel for GM panels.`,
+    content:    `${summary(title, setup)}\n\nIf you’re setting this up for someone else, pick them as House GM. Pick Staff (they can start and stop panels and press any GM’s buttons) and the channel for GM panels.`,
     components: [
+      row({ type: 5, custom_id: `${PREFIX}:h:${sheet}`, placeholder: 'House GM, if not you', min_values: 1, max_values: 1 }),
       row({ type: 5, custom_id: `${PREFIX}:t:${sheet}`, placeholder: 'Staff', min_values: 0, max_values: MAX_PICKS }),
       row({ type: 8, custom_id: `${PREFIX}:ch:${sheet}`, placeholder: 'Channel for GM panels', channel_types: [GUILD_TEXT], min_values: 1, max_values: 1 }),
       row(button('Share by email…', `${PREFIX}:e:${sheet}`, 2), button('Done', `${PREFIX}:d:${sheet}`, 3)),
@@ -195,7 +197,7 @@ async function adopt(interaction, sheet, zone, date, { hudFor, botEmail, log, no
   const timeZone = zone === NONE ? null : zone;
   const day = date && date !== NONE ? date : today(timeZone ?? meta.timeZone, new Date(now()));
   const title = hudTitle(meta.title, day, displayName(interaction));
-  await hud.initialize({ title, timeZone, houseGm: interaction.user.username });
+  await hud.initialize({ title, timeZone, houseGm: interaction.user.username, runnerVersion: VERSION });
   log(`setup: ${interaction.user.tag} set up "${title}" (${sheet})`);
   return interaction.editReply(gmStep(sheet, title, await hud.setup()));
 }
@@ -277,6 +279,35 @@ export async function handleSetup(interaction, deps) {
 
   if (kind === 'n') {
     return interaction.update(b === 's' ? staffStep(sheet, title, setup) : gmStep(sheet, title, setup, Number(b)));
+  }
+
+  // House GM: hand the HUD over, keeping whoever is setting it up on Staff so they can finish
+  if (kind === 'h') {
+    const [house] = picked();
+    await interaction.deferUpdate();
+    const me = interaction.user.username;
+    let staffed = setup.staff.includes(me);
+    if (house.username !== setup.houseGm) {
+      const date = String(title).match(/(\d{8})$/)?.[1] ?? today((await hud.meta()).timeZone, new Date(now()));
+      await hud.setHouseGm(house.username, hudTitle(title, date, house.name));
+      if (house.username !== me && !staffed) {
+        try {
+          await hud.setStaff([...setup.staff, me]);
+          staffed = true;
+        } catch (err) {
+          if (!(err instanceof RangeError)) throw err;
+          await interaction.followUp({ content: 'Staff is full, so I couldn’t add you to it.', flags: EPHEMERAL });
+        }
+      }
+      log(`setup: ${interaction.user.tag} made ${house.username} House GM of ${sheet}`);
+    }
+    const payload = withPicks(staffStep(sheet, (await hud.meta()).title, await hud.setup()), interaction);
+    const staffPicker = payload.components.flatMap((r) => r.components).find((c) => c.custom_id === `${PREFIX}:t:${sheet}`);
+    const chosen = staffPicker.default_values ?? [];
+    if (house.username !== me && staffed && !chosen.some((v) => v.id === interaction.user.id)) {
+      staffPicker.default_values = [...chosen, { id: interaction.user.id, type: 'user' }];
+    }
+    return interaction.editReply(payload);
   }
 
   if (kind === 't') {

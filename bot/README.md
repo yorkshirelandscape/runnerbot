@@ -14,8 +14,8 @@ The bot keeps no state of its own: each button names its sheet, GM and success, 
 
 1. The bot replies with a **Make a copy** link to the chosen template. The House GM's copy is theirs, saved wherever they like, with the HUD's script included.
 2. They share the copy with the bot's service account as Editor and press **Continue**. The bot looks for copies of that template shared with it since step 1 that nobody has set up yet: it takes a lone match, offers a choice (with who shared each) when there are several, and asks for the link when there are none.
-3. The bot renames the sheet to the template's name plus the House GM and date (`… — GM HUD — Name 20261212`), sets its time zone if one was given, records the House GM, and clears the template's GMs and Staff.
-4. They pick each tier's GMs, the Staff and the panel channel from Discord menus, optionally share the sheet with people by email, and press **Done**.
+3. The bot renames the sheet to the template's name plus the House GM and date (`… — GM HUD — Name 20261212`), sets its time zone if one was given, records the House GM and its own version, and clears the template's GMs and Staff.
+4. They pick each tier's GMs, the Staff and the panel channel from Discord menus, optionally share the sheet with people by email, and press **Done**. Someone setting up a HUD for another House GM picks them in the House GM menu: the bot records them as House GM, renames the sheet for them and adds the person doing the setup to Staff.
 
 Templates are the Google Sheets in one Drive folder (`TEMPLATES_FOLDER`), which must be shared with the service account and viewable by anyone with the link.
 
@@ -61,6 +61,7 @@ Anyone can run `/special setup`, since it only works on a copy they made; it won
 - `Config` has a GM table (a header row containing `GM` and `Tier`, one GM per row below it) and a `Successes` column. Every GM gets one button per distinct name in `Successes`, in sheet order.
 - `Responses` has `Timestamp`, `GM`, `Which success?` in columns A–C. If its table has a fourth column named `Pressed by`, each report records the presser's username there.
 - Named ranges: `config.houseGm` (one cell), `config.staff` (a column of cells, one name each) and `scenario.tiers` (the tiers, comma-separated, like `1-2, 3-4`). The older names `houseGm`, `staff` and `scenarioTiers` still work. The GM table is a Sheets table named `GmSetup` with columns GM and Tier, then optionally Username. Setup writes each picked GM's server display name to GM and their username to Username. Setup needs all of these; panels work without them, but then only administrators count as organizers.
+- Versions (optional): a template carries its own version, semver like `1.0.0`, in a `template.version` cell, bumped with each change to it (major when the bot or script must change to match). Setup writes the bot's version to a `runner.version` cell, so every HUD shows which template and bot made it.
 
 Up to 20 successes fit on a panel.
 

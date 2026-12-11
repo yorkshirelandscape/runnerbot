@@ -9,6 +9,7 @@ const NAMES = {
   houseGm:       ['config.houseGm', 'houseGm'],
   staff:         ['config.staff', 'staff'],
   scenarioTiers: ['scenario.tiers', 'scenarioTiers'],
+  runnerVersion: ['runner.version'],  // optional: setup records the bot's version here
 };
 
 const cellText = (v) => String(v ?? '').trim();
@@ -175,8 +176,8 @@ export class Hud {
     await this.#write(names[key], Array.from({ length: height }, (_, i) => [items[i] ?? '']));
   }
 
-  /** Title, time zone (if given) and House GM; clears the GM table and Staff. */
-  async initialize({ title, timeZone, houseGm }) {
+  /** Title, time zone (if given), House GM and the bot's version; clears the GM table and Staff. */
+  async initialize({ title, timeZone, houseGm, runnerVersion }) {
     const properties = { ...(title ? { title } : {}), ...(timeZone ? { timeZone } : {}) };
     if (Object.keys(properties).length) {
       await this.sheets.spreadsheets.batchUpdate({
@@ -184,9 +185,21 @@ export class Hud {
         requestBody:   { requests: [{ updateSpreadsheetProperties: { properties, fields: Object.keys(properties).join(',') } }] },
       });
     }
-    await this.#write((await this.meta()).names.houseGm, [[houseGm]]);
+    const { names } = await this.meta();
+    await this.#write(names.houseGm, [[houseGm]]);
+    if (runnerVersion && names.runnerVersion) await this.#write(names.runnerVersion, [[runnerVersion]]);
     await this.#writeList('staff', []);
     await this.#writeGms([]);
+    this.invalidate();
+  }
+
+  /** Hands the HUD to another House GM, renaming it to match. */
+  async setHouseGm(username, title) {
+    await this.sheets.spreadsheets.batchUpdate({
+      spreadsheetId: this.id,
+      requestBody:   { requests: [{ updateSpreadsheetProperties: { properties: { title }, fields: 'title' } }] },
+    });
+    await this.#write((await this.meta()).names.houseGm, [[username]]);
     this.invalidate();
   }
 

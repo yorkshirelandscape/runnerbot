@@ -8,6 +8,7 @@ import { authOptions } from './google.js';
 import { handleButton, handleCommand } from './handlers.js';
 import { Hud } from './hud.js';
 import { handleSetup, isSetupId, templateChoices, zoneChoices } from './setup.js';
+import { VERSION } from './version.js';
 
 const { DISCORD_TOKEN, DISCORD_APP_ID, TEMPLATES_FOLDER } = process.env;
 if (!DISCORD_TOKEN || !DISCORD_APP_ID) {
@@ -65,5 +66,5 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-client.once(Events.ClientReady, (c) => log(`ready as ${c.user.tag} in ${c.guilds.cache.size} server(s)`));
+client.once(Events.ClientReady, (c) => log(`ready as ${c.user.tag} (v${VERSION}) in ${c.guilds.cache.size} server(s)`));
 await client.login(DISCORD_TOKEN);

@@ -1,6 +1,6 @@
 {
   "name": "runnerbot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Discord bot that records society-special successes in a GM HUD sheet",
   "license": "Apache-2.0",
   "private": true,

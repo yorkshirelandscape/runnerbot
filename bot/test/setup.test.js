@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Hud } from '../src/hud.js';
 import { copyStep, gmStep, handleSetup, hudTitle, parseDate, shortName, startSetup, templateChoices, zoneChoices } from '../src/setup.js';
 import { handleCommand } from '../src/handlers.js';
-import { fakeChannel, fakeInteraction, fakeSheets } from './fakes.js';
+import { NAMED, fakeChannel, fakeInteraction, fakeSheets } from './fakes.js';
+import { VERSION } from '../src/version.js';
 
 const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcd';
 const TEMPLATE = { id: 'T'.repeat(44), name: 'SFS 2-00 Moon Busters' };
@@ -163,6 +164,14 @@ test('Paste opens a link modal; submitting it initializes the sheet and shows th
   assert.deepEqual(allIds(step), [`su:g:${ID}:0`, `su:g:${ID}:1`, `su:n:${ID}:s`]);
 });
 
+test('setup records the bot’s version when the HUD has a runner.version cell', async () => {
+  const { deps: d, state } = deps({ named: { ...NAMED, 'runner.version': { height: 1, values: [] } } });
+  const submit = fakeInteraction({ customId: 'su:l:UTC:-', fields: { link: ID }, who: { username: 'diana', perms: 0n } });
+  await handleSetup(submit, d);
+  assert.deepEqual(state.named['runner.version'].values, [VERSION]);
+  assert.match(VERSION, /^\d+\.\d+\.\d+$/);
+});
+
 test('setup won’t take over a HUD that already has a House GM', async () => {
   const { deps: d, state } = deps();
   state.named.houseGm.values = ['someone else'];
@@ -194,6 +203,38 @@ test('non-organizers can’t change a HUD’s setup', async () => {
   const pick = fakeInteraction({ customId: `su:t:${ID}`, users: ['me'], values: ['1'], who: { username: 'gm one', perms: 0n } });
   await handleSetup(pick, d);
   assert.match(pick.replies.at(-1).content, /Only this HUD’s House GM or Staff/);
+  assert.deepEqual((await hud.setup()).staff, ['Staffer']);
+});
+
+test('the House GM picker hands the HUD over, keeps the person setting it up on Staff and renames it', async () => {
+  const { deps: d, hud, state } = deps();
+  state.named.houseGm.values = ['diana'];
+  state.title = 'SFS 2-00 Moon Busters — GM HUD — Diana 20261212';
+  const diana = { id: 'u9', username: 'diana', perms: 0n };
+  const pick = fakeInteraction({ customId: `su:h:${ID}`, users: ['logan'], values: ['id0'], who: diana });
+  await handleSetup(pick, d);
+  assert.equal(state.title, 'SFS 2-00 Moon Busters — GM HUD — logan 20261212');
+  const after = await hud.setup();
+  assert.equal(after.houseGm, 'logan');
+  assert.deepEqual(after.staff, ['Staffer', 'diana']);
+  const step = pick.replies.at(-1);
+  assert.match(step.content, /House GM: logan/);
+  const pickers = Object.fromEntries(step.components.flatMap((r) => r.components).map((c) => [c.custom_id, c.default_values]));
+  assert.deepEqual(pickers[`su:h:${ID}`], [{ id: 'id0', type: 'user' }]);
+  assert.deepEqual(pickers[`su:t:${ID}`], [{ id: 'u9', type: 'user' }]);
+
+  // still an organizer, through Staff
+  const staff = fakeInteraction({ customId: `su:t:${ID}`, users: ['diana', 'orion'], values: ['u9', '2'], who: diana });
+  await handleSetup(staff, d);
+  assert.deepEqual((await hud.setup()).staff, ['diana', 'orion']);
+});
+
+test('picking yourself as House GM changes nothing', async () => {
+  const { deps: d, hud, state } = deps();
+  state.named.houseGm.values = ['diana'];
+  const pick = fakeInteraction({ customId: `su:h:${ID}`, users: ['diana'], values: ['u9'], who: { id: 'u9', username: 'diana', perms: 0n } });
+  await handleSetup(pick, d);
+  assert.equal(state.title, 'Test HUD');
   assert.deepEqual((await hud.setup()).staff, ['Staffer']);
 });
 
