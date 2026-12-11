@@ -2,6 +2,7 @@
 
 const SETUP_RANGE = 'Config!A1:AZ80';
 const RESPONSES = 'Responses';
+const PROGRESS = 'Progress';
 const CACHE_MS = 60_000;
 const ROSTER = ['houseGm', 'staff'];
 // Each named range the bot uses, by its current name and then any older one it still accepts.
@@ -15,6 +16,10 @@ const NAMES = {
 const cellText = (v) => String(v ?? '').trim();
 const column = (n) => (n < 26 ? '' : column(Math.floor(n / 26) - 1)) + String.fromCharCode(65 + (n % 26));
 const quote = (title) => `'${title.replace(/'/g, "''")}'`;
+
+// Drive's publishedLink narrowed to one tab, without tab bar or headers; /d/<file ID>/pubhtml needs a sign-in
+export const publishedTab = (publishedLink, gid) =>
+  `${publishedLink.split('?')[0]}?gid=${gid}&single=true&widget=true&headers=false`;
 
 /** A1 notation for a grid range on the named tab. */
 export const a1 = (title, r) =>
@@ -107,6 +112,7 @@ export class Hud {
         timeZone:  res.data.properties.timeZone,
         tabs:      tabs.map((t) => t.title),
         responses: tabs.find((t) => t.title === RESPONSES)?.sheetId,
+        progress:  tabs.find((t) => t.title === PROGRESS)?.sheetId,
         named,
         names,
         gmTable:   gmTable && {
@@ -245,6 +251,27 @@ export class Hud {
       }
     }
     return failed;
+  }
+
+  /**
+   * Publishes the whole file, republished on every change, and returns a link that opens on
+   * Progress; null, publishing nothing, if there's no Progress tab.
+   */
+  async publish() { //+gm-hud-publish-progress
+    const { progress } = await this.meta();
+    if (progress === undefined) return null;
+    const head = { fileId: this.id, revisionId: 'head', fields: 'publishedLink' };
+    const res = await this.drive.revisions.update({
+      ...head, requestBody: { published: true, publishAuto: true, publishedOutsideDomain: true },
+    });
+    const link = res.data.publishedLink ?? (await this.drive.revisions.get(head)).data.publishedLink;
+    if (!link) throw new Error('Drive published the sheet but gave no link');
+    return publishedTab(link, progress);
+  }
+
+  /** Takes the sheet off the web. */
+  async unpublish() {
+    await this.drive.revisions.update({ fileId: this.id, revisionId: 'head', requestBody: { published: false } });
   }
 
   /** Problems that would stop the bot from working with this sheet. */

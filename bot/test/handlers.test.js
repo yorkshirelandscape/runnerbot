@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { handleButton, handleCommand, shareSteps } from '../src/handlers.js';
 import { Hud } from '../src/hud.js';
 import { disableAll, gmPanel, panelGm, parseId, reportId, undoId } from '../src/panels.js';
-import { fakeChannel, fakeInteraction, fakeSheets } from './fakes.js';
+import { PUBLISHED, fakeChannel, fakeInteraction, fakeSheets } from './fakes.js';
 
 const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcd';
 const quiet = () => {};
 
 function setup(opts) {
   const fake = fakeSheets(opts);
-  const hud = new Hud(fake.sheets, ID, { now: () => new Date('2026-12-05T17:04:09Z') });
+  const hud = new Hud(fake.sheets, ID, { now: () => new Date('2026-12-05T17:04:09Z'), drive: fake.drive });
   return { ...fake, deps: { hudFor: () => hud, log: quiet } };
 }
 
@@ -256,4 +256,87 @@ test('panelGm reads the name from a panel, with or without a tier', () => {
   assert.equal(panelGm('**Gm One** · Tier 1–2'), 'Gm One');
   assert.equal(panelGm('**Gm One**'), 'Gm One');
   assert.equal(panelGm('## Test HUD'), null);
+});
+
+test('start publish:True publishes and pins the Progress link; plain start doesn’t publish', async () => {
+  const { deps, state } = setup({ tabs: ['Config', 'Responses', 'Progress'] });
+  const plain = fakeInteraction({ sub: 'start', hud: ID });
+  await handleCommand(plain, deps);
+  assert.deepEqual(state.published, []);
+
+  const i = fakeInteraction({ sub: 'start', hud: ID, options: { publish: true } });
+  await handleCommand(i, deps);
+  assert.deepEqual(state.published.map((r) => r.requestBody), [{ published: true, publishAuto: true, publishedOutsideDomain: true }]);
+  const link = `${PUBLISHED}?gid=102&single=true&widget=true&headers=false`;
+  assert.ok(i.channel.pinned.some((m) => m.content.includes(`Follow along`) && m.content.includes(link)));
+  const reply = i.replies.at(-1);
+  assert.match(reply, /follow along at .*single=true.*, pinned here\./);
+  assert.match(reply, /limit the publish to Progress[\s\S]*Publish to web[\s\S]*Uncheck everything except \*\*Progress\*\*/);
+  assert.ok(reply.includes(`/spreadsheets/d/${ID}/edit`));
+  assert.ok(!i.channel.pinned.some((m) => /Uncheck/.test(m.content)));  // instructions stay private
+});
+
+test('start publish:True still posts panels when publishing fails or there’s no Progress tab', async () => {
+  const failing = setup({ tabs: ['Config', 'Responses', 'Progress'] });
+  failing.state.publishFails = true;
+  const i = fakeInteraction({ sub: 'start', hud: ID, options: { publish: true } });
+  await handleCommand(i, failing.deps);
+  assert.match(i.replies.at(-1), /Posted panels for 2 GM\(s\)\.\nI couldn’t publish the HUD/);
+
+  const none = fakeInteraction({ sub: 'start', hud: ID, options: { publish: true } });
+  await handleCommand(none, setup().deps);
+  assert.match(none.replies.at(-1), /no Progress tab, so I didn’t publish/);
+});
+
+test('stop unpublishes by default and unpins the Progress link; unpublish:False leaves it up', async () => {
+  const { deps, state } = setup({ tabs: ['Config', 'Responses', 'Progress'] });
+  const start = fakeInteraction({ sub: 'start', hud: ID, options: { publish: true } });
+  await handleCommand(start, deps);
+
+  const keep = fakeInteraction({ sub: 'stop', options: { unpublish: false } });
+  keep.channel = start.channel;
+  await handleCommand(keep, deps);
+  assert.equal(state.published.length, 1);
+  assert.equal(start.channel.pinned.filter((m) => /Follow along/.test(m.content)).length, 1);
+
+  const stop = fakeInteraction({ sub: 'stop' });
+  stop.channel = start.channel;
+  await handleCommand(stop, deps);
+  assert.deepEqual(state.published.at(-1).requestBody, { published: false });
+  assert.equal(start.channel.pinned.filter((m) => /Follow along/.test(m.content)).length, 0);
+  assert.match(stop.replies.at(-1), /Unpublished the HUD\./);
+});
+
+test('plain stop with no linked HUD says nothing about publishing; unpublish:True does', async () => {
+  const { deps } = setup();
+  const plain = fakeInteraction({ sub: 'stop' });
+  await handleCommand(plain, deps);
+  assert.equal(plain.replies.at(-1), 'No open panels in this channel.');
+  const asked = fakeInteraction({ sub: 'stop', options: { unpublish: true } });
+  await handleCommand(asked, deps);
+  assert.match(asked.replies.at(-1), /nothing to unpublish/);
+});
+
+test('update publish:True publishes, publish:False unpublishes, and no option leaves publishing alone', async () => {
+  const { deps, state } = setup({ tabs: ['Config', 'Responses', 'Progress'] });
+  const start = fakeInteraction({ sub: 'start', hud: ID });
+  await handleCommand(start, deps);
+  const update = async (options) => {
+    const i = fakeInteraction({ sub: 'update', options });
+    i.channel = start.channel;
+    await handleCommand(i, deps);
+    return i.replies.at(-1);
+  };
+  const progressPins = () => start.channel.pinned.filter((m) => /Follow along/.test(m.content)).length;
+
+  assert.doesNotMatch(await update({}), /publish/i);
+  assert.equal(state.published.length, 0);
+
+  assert.match(await update({ publish: true }), /Updated 2 panel\(s\)[\s\S]*pinned here/);
+  assert.deepEqual(state.published.at(-1).requestBody, { published: true, publishAuto: true, publishedOutsideDomain: true });
+  assert.equal(progressPins(), 1);
+
+  assert.match(await update({ publish: false }), /Unpublished the HUD\./);
+  assert.deepEqual(state.published.at(-1).requestBody, { published: false });
+  assert.equal(progressPins(), 0);
 });

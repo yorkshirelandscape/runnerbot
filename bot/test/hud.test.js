@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Hud, formatTimestamp, parseSheetId, readSetup } from '../src/hud.js';
-import { CONFIG_ROWS, fakeSheets } from './fakes.js';
+import { CONFIG_ROWS, PUBLISHED, fakeSheets } from './fakes.js';
 
 const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcd';
 
@@ -181,4 +181,11 @@ test('share reports the addresses Google refused', async () => {
   const { sheets, drive, state } = fakeSheets();
   const failed = await new Hud(sheets, ID, { drive }).share(['a@example.com', 'b@refused.example']);
   assert.deepEqual([state.shared, failed], [['a@example.com'], ['b@refused.example']]);
+});
+
+test('publish reads the published link back when the update doesn’t return it', async () => {
+  const fake = fakeSheets({ tabs: ['Config', 'Responses', 'Progress'] });
+  fake.state.linkOnGet = true;
+  const hud = new Hud(fake.sheets, 'sheet-id', { drive: fake.drive });
+  assert.equal(await hud.publish(), `${PUBLISHED}?gid=102&single=true&widget=true&headers=false`);
 });

@@ -18,6 +18,7 @@ export const NAMED = {
   eventStart:    { height: 1, values: [] },
 };
 
+export const PUBLISHED = 'https://docs.google.com/spreadsheets/d/e/2PACX-published/pubhtml';
 const GM_TABLE = { sheetId: 200, startRowIndex: 0, endRowIndex: 6, startColumnIndex: 5, endColumnIndex: 7 };
 const colIndex = (letters) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
@@ -39,6 +40,7 @@ export function fakeSheets({
     timeZone:  'America/New_York',
     title:     'Test HUD',
     shared:    [],
+    published: [],
     calls:     [],
   };
   const read = (range) => {
@@ -108,6 +110,14 @@ export function fakeSheets({
     },
   };
   const drive = {
+    revisions: {
+      update: async (req) => {
+        if (state.publishFails) throw Object.assign(new Error('forbidden'), { status: 403 });
+        state.published.push(req);
+        return { data: state.linkOnGet ? {} : { publishedLink: PUBLISHED } };
+      },
+      get: async () => ({ data: state.published.length ? { publishedLink: PUBLISHED } : {} }),
+    },
     permissions: {
       create: async (req) => {
         const email = req.requestBody.emailAddress;
@@ -165,7 +175,7 @@ export function fakeInteraction({ sub, hud, customId, who = {}, options = {}, fi
     member:            { nick },
     memberPermissions: { has: (bit) => (perms & bit) === bit },
     client:    { user: { id: 'bot' } },
-    options:   { getSubcommand: () => sub, getString: (name) => (name === 'hud' ? hud : options[name]) },
+    options:   { getSubcommand: () => sub, getString: (name) => (name === 'hud' ? hud : options[name]), getBoolean: (name) => options[name] ?? null },
     fields:    { getTextInputValue: (name) => fields[name] },
     channel:   fakeChannel(sent),
     message:   { components: [] },
